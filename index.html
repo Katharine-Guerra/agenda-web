@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Agenda Mensal</title>
+
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #f4f6f8;
+  padding: 20px;
+}
+
+h1, h2 {
+  text-align: center;
+}
+
+#login {
+  max-width: 300px;
+  margin: 30px auto;
+  text-align: center;
+}
+
+#app {
+  display: none;
+}
+
+input, select, button {
+  padding: 6px 10px;
+  margin: 5px;
+}
+
+#controle {
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+#weekdays, #calendar {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 10px;
+  max-width: 900px;
+  margin: auto;
+}
+
+#weekdays div {
+  font-weight: bold;
+  text-align: center;
+}
+
+.day {
+  background: white;
+  border-radius: 6px;
+  padding: 8px;
+  min-height: 80px;
+  cursor: pointer;
+  box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+}
+
+.day-number {
+  font-weight: bold;
+}
+
+.status {
+  margin-top: 8px;
+  padding: 4px;
+  border-radius: 4px;
+  text-align: center;
+  font-size: 12px;
+}
+
+.agendada { background: #cce5ff; }
+.concluida { background: #d4edda; }
+.remarcada { background: #fff3cd; }
+.cancelada { background: #f8d7da; }
+
+#relatorio {
+  max-width: 900px;
+  margin: 30px auto;
+  background: white;
+  padding: 15px;
+  border-radius: 6px;
+}
+</style>
+</head>
+
+<body>
+
+<div id="login">
+  <h2>Login</h2>
+  <input type="text" id="usuario" placeholder="Digite seu nome">
+  <br>
+  <button onclick="login()">Entrar</button>
+</div>
+
+<div id="app">
+  <h1>Agenda Mensal</h1>
+
+  <div id="controle">
+    <label>Ano:</label>
+    <select id="ano"></select>
+
+    <label>Mês:</label>
+    <select id="mes"></select>
+
+    <button onclick="gerarRelatorio()">Gerar relatório</button>
+    <button onclick="logout()">Sair</button>
+  </div>
+
+  <div id="weekdays">
+    <div>Segunda</div>
+    <div>Terça</div>
+    <div>Quarta</div>
+    <div>Quinta</div>
+    <div>Sexta</div>
+    <div>Sábado</div>
+    <div>Domingo</div>
+  </div>
+
+  <div id="calendar"></div>
+  <div id="relatorio"></div>
+</div>
+
+<script>
+
+let usuarioAtual = localStorage.getItem('usuarioAtual')
+
+function login() {
+
+  const nome = document.getElementById('usuario').value.trim()
+
+  if(!nome){
+    alert('Digite um nome')
+    return
+  }
+
+  usuarioAtual = nome
+  localStorage.setItem('usuarioAtual',nome)
+
+  iniciarApp()
+}
+
+function logout(){
+  localStorage.removeItem('usuarioAtual')
+  location.reload()
+}
+
+function iniciarApp(){
+
+  document.getElementById('login').style.display='none'
+  document.getElementById('app').style.display='block'
+
+  preencherSelects()
+
+  gerarCalendario()
+}
+
+const calendar = document.getElementById('calendar')
+const selectAno = document.getElementById('ano')
+const selectMes = document.getElementById('mes')
+
+function loadData(){
+
+  return JSON.parse(localStorage.getItem('agenda_'+usuarioAtual)) || {}
+
+}
+
+function saveData(data){
+
+  localStorage.setItem('agenda_'+usuarioAtual,JSON.stringify(data))
+
+}
+
+function preencherSelects(){
+
+  selectAno.innerHTML=''
+  selectMes.innerHTML=''
+
+  for(let ano=2024;ano<=2030;ano++){
+
+    selectAno.innerHTML+=`<option value="${ano}">${ano}</option>`
+
+  }
+
+  const meses=[
+    'Janeiro','Fevereiro','Março','Abril','Maio','Junho',
+    'Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'
+  ]
+
+  meses.forEach((mes,i)=>{
+
+    selectMes.innerHTML+=`<option value="${i}">${mes}</option>`
+
+  })
+
+  const hoje=new Date()
+
+  selectAno.value=hoje.getFullYear()
+  selectMes.value=hoje.getMonth()
+
+}
+
+function gerarCalendario(){
+
+  calendar.innerHTML=''
+
+  const ano=parseInt(selectAno.value)
+  const mes=parseInt(selectMes.value)
+
+  const primeiroDia=new Date(ano,mes,1)
+
+  const ultimoDia=new Date(ano,mes+1,0).getDate()
+
+  let inicioSemana=primeiroDia.getDay()
+
+  inicioSemana=inicioSemana===0 ? 6 : inicioSemana-1
+
+  for(let i=0;i<inicioSemana;i++){
+
+    calendar.innerHTML+=`<div></div>`
+
+  }
+
+  const data=loadData()
+
+  for(let dia=1;dia<=ultimoDia;dia++){
+
+    const chave=`${ano}-${mes}-${dia}`
+
+    const status=data[chave]
+
+    calendar.innerHTML+=`
+
+      <div class="day" onclick="alterarStatus('${chave}')">
+
+        <div class="day-number">${dia}</div>
+
+        ${status ? `<div class="status ${status}">${status.charAt(0).toUpperCase()+status.slice(1)}</div>`:''}
+
+      </div>
+
+    `
+  }
+
+}
+
+function alterarStatus(chave){
+
+  const ordem=['agendada','concluida','remarcada','cancelada']
+
+  const data=loadData()
+
+  const atual=data[chave]
+
+  if(!atual){
+
+    data[chave]='agendada'
+
+  }
+
+  else{
+
+    const indexAtual=ordem.indexOf(atual)
+
+    if(indexAtual===ordem.length-1){
+
+      delete data[chave]
+
+    }
+
+    else{
+
+      data[chave]=ordem[indexAtual+1]
+
+    }
+
+  }
+
+  saveData(data)
+
+  gerarCalendario()
+
+}
+
+function gerarRelatorio(){
+
+  const data=loadData()
+
+  const ano=parseInt(selectAno.value)
+  const mes=parseInt(selectMes.value)
+
+  let cont={
+    agendada:0,
+    concluida:0,
+    remarcada:0,
+    cancelada:0
+  }
+
+  Object.entries(data).forEach(([chave,status])=>{
+
+    const [a,m]=chave.split('-').map(Number)
+
+    if(a===ano && m===mes){
+
+      cont[status]++
+
+    }
+
+  })
+
+  document.getElementById('relatorio').innerHTML=`
+
+    <h2>Relatório Mensal</h2>
+
+    <ul>
+
+      <li>Agendadas: ${cont.agendada}</li>
+
+      <li>Concluídas: ${cont.concluida}</li>
+
+      <li>Remarcadas: ${cont.remarcada}</li>
+
+      <li>Canceladas: ${cont.cancelada}</li>
+
+    </ul>
+
+  `
+
+}
+
+selectAno.onchange=gerarCalendario
+selectMes.onchange=gerarCalendario
+
+if(usuarioAtual){
+
+  iniciarApp()
+
+}
+
+</script>
+
+</body>
+</html>
